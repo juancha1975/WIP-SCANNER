@@ -147,6 +147,7 @@ button:disabled{opacity:.6;cursor:wait}
     </select>
 
     <button type="button" class="transferir" id="botonTransferir" onclick="registrar()">TRANSFERIR A WIP</button>
+    <button type="button" class="escanear" id="botonDevolver" onclick="registrarDevolucion()">DEVOLVER A STOCK PLANTA</button>
     <div id="mensaje" role="status" aria-live="polite"></div>
   </section>
 
@@ -361,6 +362,113 @@ async function detenerScanner(){
  if(scanner){try{await scanner.stop()}catch(e){}try{await scanner.clear()}catch(e){}scanner=null;}
  lector.style.display="none";document.getElementById("botonDetener").style.display="none";
  document.getElementById("botonEscanear").disabled=false;
+}
+
+
+async function registrarDevolucion() {
+  const boton = document.getElementById("botonDevolver");
+  const mensaje = document.getElementById("mensaje");
+
+  const datos = {
+    codigo: document.getElementById("codigo").value.trim(),
+    material: document.getElementById("material").value.trim(),
+    cantidad: document.getElementById("cantidad").value,
+    lote: document.getElementById("lote").value.trim(),
+    ubicacion: document.getElementById("ubicacion").value.trim()
+  };
+
+  if (!datos.codigo) {
+    mensaje.textContent = "⚠️ Ingresa o escanea el código de materia prima.";
+    document.getElementById("codigo").focus();
+    return;
+  }
+
+  if (!datos.material) {
+    mensaje.textContent = "⚠️ Primero busca un código de materia prima válido.";
+    document.getElementById("codigo").focus();
+    return;
+  }
+
+  if (datos.ubicacion !== "WIP INYECCION") {
+    mensaje.textContent = "⚠️ La devolución a stock planta está habilitada únicamente para WIP INYECCIÓN.";
+    document.getElementById("ubicacion").value = "WIP INYECCION";
+    return;
+  }
+
+  if (!datos.cantidad || !Number.isFinite(Number(datos.cantidad)) || Number(datos.cantidad) <= 0) {
+    mensaje.textContent = "⚠️ Ingresa una cantidad mayor que 0.";
+    document.getElementById("cantidad").focus();
+    return;
+  }
+
+  if (!confirm(
+    "¿Confirmás devolver " + datos.cantidad +
+    " kg del código " + datos.codigo +
+    " al STOCK DE PLANTA?"
+  )) {
+    return;
+  }
+
+  boton.disabled = true;
+  mensaje.textContent = "⏳ Registrando devolución a stock de planta…";
+
+  try {
+    const parametros = new URLSearchParams({
+      accion: "devolverWIP",
+      codigo: datos.codigo,
+      material: datos.material,
+      cantidad: datos.cantidad,
+      lote: datos.lote,
+      ubicacion: datos.ubicacion
+    });
+
+    const respuesta = await fetch(
+      URL_APPS_SCRIPT + "?" + parametros.toString(),
+      {
+        method: "GET",
+        redirect: "follow",
+        cache: "no-store"
+      }
+    );
+
+    const texto = await respuesta.text();
+    let resultado;
+
+    try {
+      resultado = JSON.parse(texto);
+    } catch (e) {
+      throw new Error("Respuesta no reconocida del servidor: " + texto);
+    }
+
+    if (!respuesta.ok || !resultado.ok) {
+      throw new Error(
+        resultado.error || resultado.mensaje || "No se pudo registrar la devolución."
+      );
+    }
+
+    mensaje.textContent =
+      "✅ DEVOLUCIÓN REGISTRADA CORRECTAMENTE" +
+      "\nCódigo: " + datos.codigo +
+      "\nCantidad devuelta: " + datos.cantidad + " kg" +
+      "\nNuevo saldo WIP: " + resultado.saldoWIP + " kg" +
+      "\nNuevo stock planta: " + resultado.stockNuevo + " kg";
+
+    document.getElementById("codigo").value = "";
+    document.getElementById("material").value = "";
+    document.getElementById("cantidad").value = "";
+    document.getElementById("lote").value = "";
+    document.getElementById("codigo").focus();
+
+  } catch (error) {
+    console.error("Error al devolver WIP a stock:", error);
+    mensaje.textContent =
+      "❌ No se pudo confirmar la devolución.\n" +
+      error.message +
+      "\nRevisa REGISTRO WIP y CONSUMO INYECCION antes de volver a enviar para evitar duplicados.";
+
+  } finally {
+    boton.disabled = false;
+  }
 }
 
 
