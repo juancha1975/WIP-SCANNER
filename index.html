@@ -185,7 +185,7 @@ button:disabled{opacity:.6;cursor:wait}
 
     <button type="button" class="transferir" id="botonRegistrarPT" onclick="registrarPalletPT()">REGISTRAR PALLET</button>
     <div id="mensajePT" role="status" aria-live="polite"></div>
-    <p class="nota">Al registrar correctamente, el sistema devolverá el número correlativo del pallet y se habilitará la impresión de la etiqueta de 50 × 40 mm.</p>
+    <p class="nota">Al registrar correctamente, el sistema devolverá el número correlativo del pallet y se habilitará la impresión de la etiqueta de 60 × 30 mm.</p>
     <button type="button" id="botonImprimirPT" class="escanear" style="display:none" onclick="imprimirEtiquetaPT()">IMPRIMIR ETIQUETA</button>
   </section>
     <section id="pallets" class="pantalla">
@@ -724,7 +724,7 @@ function prepararEtiqueta(p){
   mensaje.textContent = "Enviando etiqueta a la GoDEX...";
 
   try {
-    const respuesta = await fetch("http://192.168.1.102:5000/imprimir", {
+    const respuesta = await fetch("https://lauren-legend-expansys-contracting.trycloudflare.com/imprimir", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
