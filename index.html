@@ -186,7 +186,7 @@ button:disabled{opacity:.6;cursor:wait}
     <button type="button" class="transferir" id="botonRegistrarPT" onclick="registrarPalletPT()">REGISTRAR PALLET</button>
     <div id="mensajePT" role="status" aria-live="polite"></div>
     <p class="nota">Al registrar correctamente, el sistema devolverá el número correlativo del pallet y se habilitará la impresión de la etiqueta de 50 × 40 mm.</p>
-    <button type="button" id="botonImprimirPT" class="escanear" style="display:none" onclick="window.print()">IMPRIMIR ETIQUETA</button>
+    <button type="button" id="botonImprimirPT" class="escanear" style="display:none" onclick="imprimirEtiquetaPT()">IMPRIMIR ETIQUETA</button>
   </section>
     <section id="pallets" class="pantalla">
   <div class="cabecera">
@@ -701,6 +701,55 @@ function prepararEtiqueta(p){
  if(typeof JsBarcode!=="undefined"){
   JsBarcode("#etBarras",String(p.codigoBarras),{format:"CODE128",displayValue:false,margin:0,width:1.5,height:38});
  }
+}
+
+    async function imprimirEtiquetaPT() {
+  const esCelular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  // Desde la computadora conserva la impresión habitual
+  if (!esCelular) {
+    window.print();
+    return;
+  }
+
+  const boton = document.getElementById("botonImprimirPT");
+  const mensaje = document.getElementById("mensajePT");
+
+  if (!ultimoPalletRegistrado) {
+    mensaje.textContent = "Primero registrá un pallet.";
+    return;
+  }
+
+  boton.disabled = true;
+  mensaje.textContent = "Enviando etiqueta a la GoDEX...";
+
+  try {
+    const respuesta = await fetch("http://192.168.1.102:5000/imprimir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clave: "WIP-GODEX-RT700-2026-9X7K",
+        codigo: ultimoPalletRegistrado.codigo,
+        descripcion: ultimoPalletRegistrado.descripcion,
+        cantidad: ultimoPalletRegistrado.cantidad,
+        numeroPallet: ultimoPalletRegistrado.numeroPallet,
+        codigoBarras: ultimoPalletRegistrado.codigoBarras
+      })
+    });
+
+    const resultado = await respuesta.json();
+
+    if (!respuesta.ok || !resultado.ok) {
+      throw new Error(resultado.error || resultado.mensaje || "Error de impresión");
+    }
+
+    mensaje.textContent = "Etiqueta enviada a la GoDEX RT700. Pallet: " + resultado.pallet;
+
+  } catch (error) {
+    mensaje.textContent = "Error al imprimir: " + error.message;
+  } finally {
+    boton.disabled = false;
+  }
 }
 // =====================================
 // ESCANEO Y UBICACION DE PALLETS
