@@ -223,6 +223,8 @@ button:disabled{opacity:.6;cursor:wait}
     </select>
 
     <button type="button" class="transferir" onclick="confirmarUbicacionPallet()">CONFIRMAR UBICACIÓN</button>
+    <button type="button" class="escanear" id="botonReimprimirPallet"
+      onclick="reimprimirEtiquetaPallet()">🖨️ REIMPRIMIR ETIQUETA</button>
   </div>
 
   <div id="mensajePallet" role="status" aria-live="polite"></div>
@@ -850,6 +852,70 @@ async function consultarPallet(codigo) {
   }
 }
 
+
+async function reimprimirEtiquetaPallet() {
+  const boton = document.getElementById("botonReimprimirPallet");
+  const mensaje = document.getElementById("mensajePallet");
+
+  if (!palletActual) {
+    mensaje.textContent = "Primero buscá un pallet.";
+    return;
+  }
+
+  // Prepara la misma etiqueta con los datos recuperados de REGISTRO PALLETS.
+  prepararEtiqueta({
+    codigo: palletActual.codigo,
+    descripcion: palletActual.descripcion,
+    cantidad: palletActual.cantidad,
+    numeroPallet: palletActual.numeroPallet,
+    codigoBarras: palletActual.codigoBarras || palletActual.numeroPallet
+  });
+
+  const esCelular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  // En computadora se conserva la impresión local del navegador.
+  if (!esCelular) {
+    window.print();
+    mensaje.textContent = "Etiqueta preparada para imprimir: " + palletActual.numeroPallet;
+    return;
+  }
+
+  boton.disabled = true;
+  mensaje.textContent = "Enviando etiqueta a la GoDEX RT700...";
+
+  try {
+    const respuesta = await fetch(
+      "https://dod-valve-knowledgestorm-temp.trycloudflare.com/imprimir",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clave: "WIP-GODEX-RT700-2026-9X7K",
+          codigo: palletActual.codigo,
+          descripcion: palletActual.descripcion,
+          cantidad: palletActual.cantidad,
+          numeroPallet: palletActual.numeroPallet,
+          codigoBarras: palletActual.codigoBarras || palletActual.numeroPallet
+        })
+      }
+    );
+
+    const resultado = await respuesta.json();
+
+    if (!respuesta.ok || !resultado.ok) {
+      throw new Error(resultado.error || resultado.mensaje || "Error de impresión");
+    }
+
+    mensaje.textContent =
+      "Etiqueta enviada a la GoDEX RT700. Pallet: " +
+      (resultado.pallet || palletActual.numeroPallet);
+
+  } catch (error) {
+    mensaje.textContent = "Error al reimprimir: " + error.message;
+  } finally {
+    boton.disabled = false;
+  }
+}
 
 async function confirmarUbicacionPallet() {
   const mensaje = document.getElementById("mensajePallet");
